@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cookie CPS Checker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+    --bg:#f3e2c7;
+    --card:#fff3dc;
+    --accent:#c68642;
+    --text:#3b2a1a;
+}
+body.dark{
+    --bg:#1f1a14;
+    --card:#2a221b;
+    --accent:#ffb347;
+    --text:#f5e9dc;
+}
+*{box-sizing:border-box;font-family:Segoe UI,Arial;}
+body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    transition:0.4s;
+}
+.container{
+    max-width:900px;
+    margin:auto;
+    padding:15px;
+}
+header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+h1{margin:5px 0;}
+.toggle{
+    padding:8px 14px;
+    border:none;
+    border-radius:20px;
+    background:var(--accent);
+    color:white;
+    cursor:pointer;
+}
+.card{
+    background:var(--card);
+    border-radius:18px;
+    padding:15px;
+    margin-top:15px;
+    box-shadow:0 6px 15px rgba(0,0,0,0.15);
+}
+.controls{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+}
+select{
+    padding:8px;
+    border-radius:8px;
+    border:1px solid #aaa;
+}
+.cookie-area{
+    margin:15px 0;
+    height:220px;
+    border-radius:18px;
+    background:radial-gradient(circle at 30% 30%,#ffd7a3,#c68642);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:26px;
+    font-weight:bold;
+    cursor:pointer;
+    user-select:none;
+    transition:transform 0.05s;
+}
+.cookie-area:active{
+    transform:scale(0.97);
+}
+.stats{
+    display:flex;
+    justify-content:space-around;
+    flex-wrap:wrap;
+    gap:10px;
+}
+.stat{
+    background:rgba(0,0,0,0.05);
+    padding:10px 15px;
+    border-radius:12px;
+    min-width:120px;
+    text-align:center;
+}
+.history{
+    max-height:300px;
+    overflow:auto;
+}
+.history-item{
+    background:rgba(0,0,0,0.05);
+    border-radius:10px;
+    padding:10px;
+    margin-bottom:8px;
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+}
+.copy-btn{
+    padding:5px 10px;
+    border:none;
+    background:var(--accent);
+    color:white;
+    border-radius:8px;
+    cursor:pointer;
+}
+.footer{
+    position:fixed;
+    bottom:10px;
+    right:30px;
+    font-size:13px;
+    opacity:0.8;
+}
+.modal{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.5);
+    display:none;
+    justify-content:center;
+    align-items:center;
+}
+.modal-box{
+    background:var(--card);
+    padding:20px;
+    border-radius:16px;
+    max-width:300px;
+    text-align:center;
+}
+.toast{
+    position:fixed;
+    bottom:60px;
+    right:20px;
+    background:var(--accent);
+    color:white;
+    padding:10px 14px;
+    border-radius:10px;
+    display:none;
+    max-width:80%;
+}
+@media(max-width:600px){
+    .cookie-area{height:180px;}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<header>
+<h1>🍪 Cookie CPS Checker</h1>
+<button class="toggle" id="themeBtn">🌙</button>
+</header>
+
+<div class="card">
+<div class="controls">
+<div>
+Time:
+<select id="timeSelect">
+<option>1</option>
+<option>2</option>
+<option>5</option>
+<option selected>10</option>
+<option>15</option>
+<option>20</option>
+<option>30</option>
+<option>60</option>
+</select> seconds
+</div>
+<div>Click the cookie to start!</div>
+</div>
+
+<div class="cookie-area" id="cookie">CLICK ME</div>
+
+<div class="stats">
+<div class="stat">Clicks<br><b id="clicks">0</b></div>
+<div class="stat">Time Left<br><b id="time">0</b></div>
+<div class="stat">Live CPS<br><b id="cps">0 CPS</b></div>
+</div>
+</div>
+
+<div class="card">
+<h3>📜 History</h3>
+<div class="history" id="history"></div>
+</div>
+</div>
+
+<div class="footer">Made by Ami</div>
+
+<div class="modal" id="modal">
+<div class="modal-box">
+<h3>Result</h3>
+<p id="resultText"></p>
+<button class="toggle" onclick="closeModal()">Close</button>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let clicks=0, timeLeft=0, timer=null, liveTimer=null, started=false, duration=10;
+let startTime = 0;
+
+const cookie=document.getElementById("cookie");
+const clicksEl=document.getElementById("clicks");
+const timeEl=document.getElementById("time");
+const cpsEl=document.getElementById("cps");
+const historyEl=document.getElementById("history");
+const toast=document.getElementById("toast");
+
+document.getElementById("timeSelect").onchange=e=>{
+    duration=parseInt(e.target.value);
+};
+
+cookie.onclick=()=>{
+    if(!started){
+        startTest();
+    }
+    clicks++;
+    clicksEl.textContent=clicks;
+};
+
+function startTest(){
+    started=true;
+    clicks=0;
+    timeLeft=duration;
+    startTime = Date.now();
+
+    clicksEl.textContent=0;
+    timeEl.textContent=timeLeft;
+    cpsEl.textContent="0 CPS";
+
+    timer=setInterval(()=>{
+        timeLeft--;
+        timeEl.textContent=timeLeft;
+        if(timeLeft<=0){
+            endTest();
+        }
+    },1000);
+
+    liveTimer = setInterval(updateLiveCPS, 100);
+}
+
+function updateLiveCPS(){
+    const elapsed = (Date.now() - startTime) / 1000;
+    if(elapsed <= 0) return;
+
+    const cps = clicks / elapsed;
+    const label = cpsLabel(cps);
+    cpsEl.textContent = `${cps.toFixed(2)} CPS (${label})`;
+}
+
+function cpsLabel(cps){
+    if(cps < 2) return "Slow";
+    if(cps < 5) return "Good";
+    if(cps < 8) return "Fast";
+    if(cps < 12) return "Very Fast";
+    return "Insane 🔥";
+}
+
+function rank(cps){
+    if(cps<3) return "Beginner";
+    if(cps<6) return "Average";
+    if(cps<9) return "Fast Clicker";
+    if(cps<12) return "Pro";
+    return "Cookie Master";
+}
+
+function endTest(){
+    clearInterval(timer);
+    clearInterval(liveTimer);
+    started=false;
+
+    const cps=(clicks/duration).toFixed(2);
+    const r=rank(cps);
+
+    showModal(`Time: ${duration}s<br>Clicks: ${clicks}<br>CPS: ${cps}<br>Rank: ${r}`);
+    saveHistory({time:Date.now(),duration,clicks,cps,rank:r});
+    loadHistory();
+}
+
+function showModal(text){
+    document.getElementById("resultText").innerHTML=text;
+    document.getElementById("modal").style.display="flex";
+}
+function closeModal(){
+    document.getElementById("modal").style.display="none";
+}
+
+function saveHistory(item){
+    let data=JSON.parse(localStorage.getItem("cpsHistory")||"[]");
+    const now=Date.now();
+    data=data.filter(i=> now-i.time < 30*24*60*60*1000);
+    data.unshift(item);
+    localStorage.setItem("cpsHistory",JSON.stringify(data));
+}
+
+function loadHistory(){
+    historyEl.innerHTML="";
+    let data=JSON.parse(localStorage.getItem("cpsHistory")||"[]");
+    data.forEach((i)=>{
+        const d=new Date(i.time).toLocaleString();
+        const text=`${d} | ${i.duration}s | ${i.clicks} clicks | CPS ${i.cps} | ${i.rank}`;
+        const div=document.createElement("div");
+        div.className="history-item";
+        div.innerHTML=`<span>${text}</span>
+        <button class="copy-btn">Copy</button>`;
+        div.querySelector("button").onclick=()=>copyText(text);
+        historyEl.appendChild(div);
+    });
+}
+loadHistory();
+
+function copyText(text){
+    try{
+        navigator.clipboard.writeText(text).then(()=>{
+            showToast("Copied! " + text);
+        }).catch(fallback);
+    }catch{
+        fallback();
+    }
+    function fallback(){
+        const ta=document.createElement("textarea");
+        ta.value=text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Copied! " + text);
+    }
+}
+
+function showToast(msg){
+    toast.textContent=msg;
+    toast.style.display="block";
+    setTimeout(()=>toast.style.display="none",2500);
+}
+
+// Theme toggle
+document.getElementById("themeBtn").onclick=()=>{
+    document.body.classList.toggle("dark");
+};
+</script>
+</body>
+</html>
